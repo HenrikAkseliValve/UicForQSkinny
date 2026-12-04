@@ -248,7 +248,6 @@ Note that in tables below tag names may have text surrounded by "<" ">". These m
 	+------------------------+----------------------------------+---------------------------------------------------------------------------+
 	|                        | type                             | How is created object pass as parameter. Ether "normal", "allocated".     |
 	|                        |                                  |                                                                           |
-	|                        |                                  |                                                                           |
 	|                        |                                  | Optional. Defaults to "allocated".                                        |
 	|                        |                                  | Since origin.                                                             |
 	+------------------------+----------------------------------+---------------------------------------------------------------------------+
