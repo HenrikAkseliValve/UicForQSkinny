@@ -217,6 +217,7 @@ static const QString TagAuthor = QStringLiteral("author");
 static const QString TagDescription = QStringLiteral("description");
 static const QString TagInclude = QStringLiteral("include");
 static const QString TagStruct = QStringLiteral("struct");
+static const QString TagProperties = QStringLiteral("properties");
 static const QString TagConnection = QStringLiteral("connection");
 static const QString TagSender = QStringLiteral("sender");
 static const QString TagSignal = QStringLiteral("signal");
@@ -231,6 +232,15 @@ static const QString TagBool = QStringLiteral("bool");
 static const QString TagRect = QStringLiteral("rect");
 
 /*
+* List of attribute name for each tag in constant strings to avoid writting errors when used multiple times.
+*/
+static const QString TagObjectAttrName = QStringLiteral("name");
+static const QString TagControlAttrName = TagObjectAttrName;
+static const QString TagStructAttrName = TagObjectAttrName;
+static const QString TagIncludeAttrLocation = "location";
+
+
+/*
  * Just string for the "->" which is used in C/C++ reference member of pointer.
  */
 static const QString RefPointer = QStringLiteral("->");
@@ -239,6 +249,98 @@ static const QString RefPointer = QStringLiteral("->");
  * Just a zero for returning a zero from special case parsing.
  */
 static const QString Zero = QStringLiteral("0");
+
+/*
+ * Write standardized error message start to standard error.
+ */
+static inline void msg_error_start() {
+	std::cerr << "ERROR:" PROGNAME_STR ": ";
+}
+/*
+ * write startized error message end to standard error.
+ */
+static inline void msg_error_end() {
+	// Use std::endl for the error messasge since flush is good do when error.
+	std::cerr << std::endl;
+}
+
+/*
+ * Macro make it easier to produce error message functions.
+ */
+#define STANDARD_ERROR(msg) \
+	msg_error_start();        \
+	std::cerr << msg;         \
+	msg_error_end()           \
+
+/*
+ * Standardized error for the unknown tag under some other tag.
+ */
+static inline void msg_error_unknown_tag(const QString &tag, QStringView unknown) {
+	STANDARD_ERROR("Unknown tag under \"" << tag.toStdString() << "\" tag. Tag found was \"" << unknown.toString().toStdString() << "\".");
+}
+
+/*
+ * Standardized error for the unknown attribute under parent tag.
+ */
+static inline void msg_error_unknown_attribute(const QString &tag, QStringView attr) {
+	STANDARD_ERROR("Unknown attribute in \"" << tag.toStdString() << "\" tag. Attribute found was \"" << attr.toString().toStdString() << "\".");
+}
+
+/*
+ * Standardized error for the mandatory attribute not been given.
+ */
+static inline void msg_error_mandatory_attribute_missing(const QString &tag, const QString &attr) {
+	STANDARD_ERROR("Did not find mandatory attribute \"" << attr.toStdString() << "\" for tag \"" << tag.toStdString() << "\".");
+}
+
+/*
+ * Standardized error for attribute no 
+ */
+static inline void msg_error_attribute_value_out_of_bound(const QString &tag, const QString &attr){
+	STANDARD_ERROR("Unknown value for attribute \"" << attr.toStdString() << "\" in \"" << TagInclude.toStdString() << "\" tag.");
+}
+
+/*
+ * Standarsized error for the mandatory tag has not been given.
+ */
+static inline void msg_error_mandatory_tag_missing(const QString &tag, const QString &missingtag) {
+	STANDARD_ERROR("Missing mandatory tag inside tag \"" << tag.toStdString() << "\". Tag missing is \"" << missingtag.toStdString() <<  "\"");
+}
+
+/*
+ * Standarsized error when tag has no attributes but one has been give.
+ */
+static inline void msg_error_attribute_in_no_attribute_tag(const QString &tag) {
+	STANDARD_ERROR("Tag \"" << tag.toStdString() << "\" should not have any attributes!");
+}
+
+/*
+ * Standardized error for the ending of the tag not matching start tag.
+ */
+static inline void msg_error_tag_end_did_not_match(const QString &starttag, QStringView foundend) {
+	STANDARD_ERROR("Tag \"" << starttag.toStdString() << "\" was not closed. Check tag endings. Ending found was \"" << foundend.toString().toStdString() << "\"");
+}
+
+/*
+ * Standardized error indicating that inside tag is general text when tag should not have general text inside of it.
+ */
+static inline void msg_error_tag_does_not_support_general_text(const QString &tag) {
+	STANDARD_ERROR("Tag \"" << tag.toStdString() << "\" does not support general text.");
+}
+
+/*
+ * Standardized error indicating that inside tag should only be general text.
+ */
+static inline void msg_error_tag_should_have_only_general_text(const QString &tag) {
+	STANDARD_ERROR("Inside tag " << tag.toStdString() << " has to be just text.");
+}
+
+/*
+ * Standardized error to indicate general text was not valid value for boolean.
+ */
+static inline void msg_error_general_text_not_valid_boolean(const QString &tag) {
+	STANDARD_ERROR("General text inside of \"" << tag.toStdString() << "\" is not valid boolean value.");
+}
 
 /*
  * Support function to free the control tree. Called on error.
@@ -292,17 +394,17 @@ static QString parse_text_tag(QXmlStreamReader *reader, QString nodename) {
 		if(reader->isEndElement()) {
 			if(reader->name() == nodename) return returner;
 			else {
-				std::cerr << "End tag found but it was not for " << nodename.toStdString() << ".\n";
+				msg_error_tag_end_did_not_match(nodename, reader->name());
 				exit(1);
 			}
 		}
 		else {
-			std::cerr << "Inside tag " << nodename.toStdString() << " has to be just text.\n";
+			msg_error_tag_should_have_only_general_text(nodename);
 			exit(1);
 		}
 	}
 	else {
-		std::cerr << "Inside " << nodename.toStdString() << " tag must be text." << '\n';
+		msg_error_tag_should_have_only_general_text(nodename);
 		exit(1);
 	}
 }
@@ -418,6 +520,13 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 		return nullptr;  \
 	}
 
+// Support macro to check in this function that tag which does not have attributes does not have attributes.
+#define CHECK_NO_ATTRIBTUES(tag)                  \
+	if(reader->attributes().count() > 0) {          \
+		msg_error_attribute_in_no_attribute_tag(tag); \
+		RETURN_ERROR;                                 \
+	}
+
 	// Allocate the new property first so it is clear where parameters are stored and at error we have to free
 	// what we allocated.
 	auto prop = new ControlProperty;
@@ -444,10 +553,11 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 						ValueObjectType::ObjType type = ValueObjectType::ObjType::ALLOCATED;
 
 						for(auto attr : reader->attributes()) {
-							if(attr.name() == "name") {
+							QStringView attrname = attr.name();
+							if(attrname == TagObjectAttrName) {
 								nameobj = attr.value().toString();
 							}
-							else if(attr.name() == "type") {
+							else if(attrname == "type") {
 								QStringView val = attr.value();
 								if(val == "normal") {
 									type = ValueObjectType::ObjType::NORMAL;
@@ -456,7 +566,7 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 									type = ValueObjectType::ObjType::ALLOCATED;
 								}
 								else {
-									std::cerr << "ERROR: Unknown value for the \"object\" tag's \"type\" attribute!\n";
+									msg_error_unknown_attribute(TagObject, attrname);
 									RETURN_ERROR;
 								}
 							}
@@ -464,7 +574,7 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 
 						// Name is mandatory so check it is there.
 						if(nameobj == Empty) {
-							std::cerr << "ERROR: \"object\" tag must have \"name\" attribute!\n";
+							msg_error_mandatory_attribute_missing(TagObject , TagObjectAttrName);
 							RETURN_ERROR;
 						}
 
@@ -477,21 +587,28 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 						stack.push(StackSlot(object->parameters, (QString &)TagObject));
 					}
 					else if(name == TagNumber) {
+						CHECK_NO_ATTRIBTUES(TagNumber);
+
 						bool ok;
 						QString number = parse_float_tag(reader, TagNumber, ok);
 						if(!ok) return nullptr;
 						stack.top().first.append(new ValueString(ValueType::NUMBER, number));
 					}
 					else if(name == TagQString) {
+						CHECK_NO_ATTRIBTUES(TagQString);
 						stack.top().first.append(new ValueString(ValueType::QSTRING, parse_text_tag(reader, TagQString)));
 					}
 					else if(name == TagCString) {
+						CHECK_NO_ATTRIBTUES(TagCString);
 						stack.top().first.append(new ValueString(ValueType::CSTRING, parse_text_tag(reader, TagCString)));
 					}
 					else if(name == TagSString) {
+						CHECK_NO_ATTRIBTUES(TagSString);
 						stack.top().first.append(new ValueString(ValueType::SSTRING, parse_text_tag(reader, TagSString)));
 					}
 					else if(name == TagBool) {
+						CHECK_NO_ATTRIBTUES(TagBool);
+
 						QString boolean = parse_text_tag(reader, TagBool);
 						// Check that we have ether true or false or any upper case variant.
 						//
@@ -503,8 +620,7 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 								boolean[i] = boolean[i].toLower();
 							}
 							if(boolean != "true") {
-								// TODO: Better message.
-								std::cerr << "Syntax error!\n";
+								msg_error_general_text_not_valid_boolean(TagBool);
 								RETURN_ERROR
 							}
 						}
@@ -514,35 +630,43 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 								boolean[i] = boolean[i].toLower();
 							}
 							if(boolean != "false") {
-								// TODO: Better message.
-								std::cerr << "Syntax error!\n";
+								msg_error_general_text_not_valid_boolean(TagBool);
 								RETURN_ERROR
 							}
 						}
-						// TODO: Better message.
-						else std::cerr << "Syntax error!\n";
+						else msg_error_general_text_not_valid_boolean(TagBool);
 
 						stack.top().first.append(new ValueString(ValueType::BOOL, boolean));
 					}
 					else if(name == TagRect) {
+
+						CHECK_NO_ATTRIBTUES(TagRect);
 
 						// Allocate the rectangle and then use try fill it in.
 						auto rect = new ValueRect();
 						rect->type = ValueType::RECT;
 
 						while((token = reader->readNext()) && token != QXmlStreamReader::TokenType::EndElement && !reader->atEnd()) {
+
+							name = reader->name();
+							QString namesolid = name.toString();
+							CHECK_NO_ATTRIBTUES(namesolid);
+
 							switch(token) {
 								case QXmlStreamReader::TokenType::StartElement:
 								{
 									bool ok;
 									name = reader->name();
 
-									QString value = parse_integer_tag(reader, QString(name), ok);
+									QString value = parse_integer_tag(reader, namesolid, ok);
 									if(name == "x") rect->x = value;
 									else if(name == "y") rect->y = value;
 									else if(name == "width") rect->width = value;
 									else if(name == "height") rect->height = value;
-
+									else {
+										msg_error_unknown_tag(tagname, name);
+										RETURN_ERROR
+									}
 									stack.top().first.append(rect);
 								} break;
 							}
@@ -550,7 +674,7 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 						stack.top().first.append(rect);
 					}
 					else {
-						std::cerr << "Unknown tag under " << tagname.toStdString() << " tag. Tag found was \"" << name.toString().toStdString() << "\".\n";
+						msg_error_unknown_tag(tagname, name);
 						RETURN_ERROR
 					}
 					break;
@@ -559,22 +683,24 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 					if(reader->isWhitespace()) {
 						continue;
 					}
-					std::cerr << "Tag " << tagname.toStdString() << " does not support general text.\n";
+					msg_error_tag_does_not_support_general_text(tagname);
 					RETURN_ERROR
 			}
 		}
 
 		// Checking that property tag was ended.
 		if(reader->name() != stack.top().second) {
-			std::string str = stack.top().second.toStdString();
-			std::cerr << "Tag " << str << " was not closed. Check tag endings inside of " << str << " if ending tag exists.\n";
+			msg_error_tag_end_did_not_match(stack.top().second, reader->name());
 			RETURN_ERROR
 		}
 		stack.pop();
 	} while(!stack.isEmpty());
 
 	return prop;
+
+// Undefine support macros for reuse in other places.
 #undef RETURN_ERROR
+#undef CHECK_NO_ATTRIBTUES
 }
 
 /*
@@ -582,7 +708,7 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
  */
 static ControlProperty *parse_pdotproperty_tag(QXmlStreamReader *reader, QString tagname) {
 	if(tagname.length() <= 2) {
-		std::cerr << "Syntax error. No property name was given after \"p.\" in property tag.\n";
+		STANDARD_ERROR("Syntax error. No property name was given after \"p.\" in property tag.\n");
 		exit(1);
 	}
 	QString propname = tagname.sliced(2);
@@ -724,7 +850,7 @@ int main(int argn, char **argv) {
 
 	const QStringList srcfiles = parser.positionalArguments();
 	if(srcfiles.count() == 0) {
-		std::cout << "No source files to compile. Exiting..." << std::endl;
+		std::cerr << "No source files to compile. Exiting..." << std::endl;
 		return 0;
 	}
 
@@ -733,7 +859,7 @@ int main(int argn, char **argv) {
 	const QString srcfile = srcfiles.at(0);
 	QFile file(srcfile);
 	if(!file.open(QIODevice::ReadOnly)) {
-		std::cerr << "Source file not found!" << std::endl;
+		STANDARD_ERROR("Source file not found!");
 		return 1;
 	}
 
@@ -755,7 +881,7 @@ int main(int argn, char **argv) {
 		// Open the file and then aias to QDataStream for writting.
 		auto file = new QFile(outputfilepath);
 		if(file->open(QIODeviceBase::OpenMode::enum_type::Truncate | QIODeviceBase::OpenMode::enum_type::WriteOnly) == false) {
-			std::cerr << "Could not open the output file!" << '\n';
+			STANDARD_ERROR("Could not open the output file!");
 			return 1;
 		}
 
@@ -765,7 +891,7 @@ int main(int argn, char **argv) {
 		// Default to standard output.
 		auto stdoutqfile = new QFile();
 		if(stdoutqfile->open(stdout, QIODeviceBase::OpenMode::enum_type::WriteOnly) == false) {
-			std::cerr << "Could not open the stdout for a file?\n";
+			STANDARD_ERROR("Could not open the stdout for a file?");
 			return 1;
 		}
 		outputfile.setDevice(stdoutqfile);
@@ -824,19 +950,19 @@ int main(int argn, char **argv) {
 							enum { LOCAL,
 							       SYSTEM } localorsystem = SYSTEM;
 							for(int i = 0; i < attrs.size(); i++) {
-								QStringView attrName = attrs.at(i).name();
-								if(attrName == "location") {
+								QStringView attrname = attrs.at(i).name();
+								if(attrname == TagIncludeAttrLocation) {
 									QString value = attrs.at(i).value().toString();
 									if(value == "local") {
 										localorsystem = LOCAL;
 									}
 									else if(value != "system") {
-										std::cerr << "Unknown value for attribute location in " << TagInclude.toStdString() << " tag." << '\n';
+										msg_error_attribute_value_out_of_bound(TagInclude, TagIncludeAttrLocation);
 										goto jmp_ERROR_CLOSE;
 									}
 								}
 								else {
-									std::cerr << "Unknown attribute in " << TagInclude.toStdString() << " tag." << '\n';
+									msg_error_unknown_attribute(TagInclude, attrname);
 									goto jmp_ERROR_CLOSE;
 								}
 							}
@@ -890,14 +1016,18 @@ int main(int argn, char **argv) {
 							QXmlStreamAttributes attrs = xmlreader.attributes();
 							QStringView classname;
 							for(int i = 0; i < attrs.size(); i++) {
-								QStringView attrName = attrs.at(i).name();
-								if(attrName == "name") {
+								QStringView attrname = attrs.at(i).name();
+								if(attrname == "name") {
 									classname = attrs.at(i).value();
+								}
+								else{
+									msg_error_unknown_attribute(TagStruct, attrname);
+									goto jmp_ERROR_CLOSE;
 								}
 							}
 
 							if(classname == Empty) {
-								std::cerr << "Syntax error a `class` tag did not have an name attribute. This is mandatory.\n";
+								msg_error_mandatory_attribute_missing(TagStruct, TagStructAttrName);
 								goto jmp_ERROR_CLOSE;
 							}
 
@@ -911,13 +1041,21 @@ int main(int argn, char **argv) {
 							while(move_to_next_token_in_element(&xmlreader, token) || xmlreader.name() != TagStruct) {
 								switch(token) {
 									case QXmlStreamReader::TokenType::Invalid:
-										std::cerr << "Invalid token encountered.\n";
+										STANDARD_ERROR("Invalid token encountered.");
 										free_control(tree.treeroot);
 										goto jmp_ERROR_CLOSE;
 									case QXmlStreamReader::TokenType::StartElement:
 									{
 										QStringView name = xmlreader.name();
-										if(name == "properties") {
+										if(name == TagProperties) {
+
+											// Check that Properties tag does not have attributes.
+											if(xmlreader.attributes().count() > 0) {
+												msg_error_attribute_in_no_attribute_tag(TagProperties);
+												free_control(tree.treeroot);
+												goto jmp_ERROR_CLOSE;
+											}
+
 											// We expect only properties of the current control here on out. Parse untill end of the tag is reached.
 											while(move_to_next_token_in_element(&xmlreader, token)) {
 												if(token == QXmlStreamReader::StartElement) {
@@ -938,13 +1076,23 @@ int main(int argn, char **argv) {
 													processinghead->properties.append(prop);
 												}
 												else {
-													std::cerr << "Expected start token for the property tag inside <properties>, got token " << token << '\n';
+													STANDARD_ERROR("Expected start token for the property tag inside \"properties\", got token: " << token);
 													free_control(tree.treeroot);
 													goto jmp_ERROR_CLOSE;
 												}
 											}
 										}
 										else if(name == TagConnection) {
+
+										#define CHECK_NO_ATTRIBUTE_CONNECTION(tag)          \
+											{                                                 \
+												if(xmlreader.attributes().length() > 0) {       \
+													msg_error_attribute_in_no_attribute_tag(tag); \
+													delete newconnection;                         \
+													free_control(tree.treeroot);                  \
+													goto jmp_ERROR_CLOSE;                         \
+												}                                               \
+											}                                                 \
 
 											// Create new connection. One needs to speficy some child tags for some information.
 											// This information is plug straight to `Connection` structure.
@@ -957,12 +1105,18 @@ int main(int argn, char **argv) {
 											while(move_to_next_token_in_element(&xmlreader, token)) {
 												name = xmlreader.name();
 												if(name == TagSender) {
+													CHECK_NO_ATTRIBUTE_CONNECTION(TagSender);
+
 													newconnection->sender = parse_text_tag(&xmlreader, TagSender);
 												}
 												else if(name == TagSignal) {
+													CHECK_NO_ATTRIBUTE_CONNECTION(TagSignal);
+
 													newconnection->signal = parse_text_tag(&xmlreader, TagSignal);
 												}
 												else if(name == TagReceiver) {
+													CHECK_NO_ATTRIBUTE_CONNECTION(TagReceiver);
+
 													newconnection->receiver = parse_text_tag(&xmlreader, TagReceiver);
 												}
 												else if(name == TagSlot) {
@@ -977,13 +1131,15 @@ int main(int argn, char **argv) {
 															}
 															else if (value == "false"); // Value is already false...
 															else{
-																std::cerr << "Unknown value for attribute issignal in " << TagSlot.toStdString() << " tag." << '\n';
+																msg_error_unknown_attribute(TagSlot, name);
+																delete newconnection;
 																free_control(tree.treeroot);
 																goto jmp_ERROR_CLOSE;
 															}
 														}
 														else{
-															std::cerr << "Unknown attribute in " << TagSlot.toStdString() << " tag." << '\n';
+															msg_error_unknown_attribute(TagSlot, name);
+															delete newconnection;
 															free_control(tree.treeroot);
 															goto jmp_ERROR_CLOSE;
 														}
@@ -992,21 +1148,46 @@ int main(int argn, char **argv) {
 													newconnection->slot = parse_text_tag(&xmlreader, TagSlot);
 												}
 												else {
-													std::cerr << "Unknown child tag inside connection. Found: " << name.toString().toStdString() << std::endl;
+													msg_error_unknown_tag(TagConnection, name);
+													delete newconnection;
 													free_control(tree.treeroot);
 													goto jmp_ERROR_CLOSE;
 												}
 											}
 
 											// Validate mandatory fields
-											if(newconnection->sender.isEmpty() || newconnection->signal.isEmpty() || newconnection->receiver.isEmpty() || newconnection->slot.isEmpty()) {
-												std::cerr << "Missing mandatory parameter in connection tag." << std::endl;
+											if(newconnection->sender.isEmpty()) {
+												msg_error_mandatory_attribute_missing(TagConnection, TagSender);
+												delete newconnection;
+												free_control(tree.treeroot);
+												goto jmp_ERROR_CLOSE;
+											}
+
+											if(newconnection->signal.isEmpty()) {
+												msg_error_mandatory_attribute_missing(TagConnection, TagSignal);
+												delete newconnection;
+												free_control(tree.treeroot);
+												goto jmp_ERROR_CLOSE;
+											}
+
+											if(newconnection->receiver.isEmpty()) {
+												msg_error_mandatory_attribute_missing(TagConnection, TagReceiver);
+												delete newconnection;
+												free_control(tree.treeroot);
+												goto jmp_ERROR_CLOSE;
+											}
+
+											if(newconnection->slot.isEmpty()) {
+												msg_error_mandatory_attribute_missing(TagConnection, TagSlot);
+												delete newconnection;
 												free_control(tree.treeroot);
 												goto jmp_ERROR_CLOSE;
 											}
 
 											// Add new connection to the the processing list.
 											connections.append(newconnection);
+
+											#undef CHECK_NO_ATTRIBUTE_CONNECTION
 										}
 										else if(name.startsWith(QString("p."))) {
 											// We have property directly under control without properties tag.
@@ -1023,7 +1204,7 @@ int main(int argn, char **argv) {
 											bool prefixed = false;
 											if(name.startsWith(QString("c."))) {
 												if(name.length() == 2) {
-													std::cerr << "Syntax error. No control class was given after \"c.\".";
+													STANDARD_ERROR("Syntax error. No control class was given after \"c.\".");
 													free_control(tree.treeroot);
 													goto jmp_ERROR_CLOSE;
 												}
@@ -1038,14 +1219,14 @@ int main(int argn, char **argv) {
 													varname = attribute.value();
 												}
 												else {
-													std::cerr << "Unknown attribute for a control.\n";
+													msg_error_unknown_attribute(name.toString(), attrname);
 													free_control(tree.treeroot);
 													goto jmp_ERROR_CLOSE;
 												}
 											}
 
 											if(varname.isNull()) {
-												std::cerr << "Control must have name attribute so that variable can be created.\n";
+												msg_error_mandatory_attribute_missing(name.toString(), TagControlAttrName);
 												free_control(tree.treeroot);
 												goto jmp_ERROR_CLOSE;
 											}
@@ -1067,7 +1248,7 @@ int main(int argn, char **argv) {
 										// We need to check that tag ending is the correct one.
 										QStringView name = xmlreader.name();
 										if(!(processinghead->control_name == name || (processinghead->flags.prefixed && processinghead->control_name == name.sliced(2)))) {
-											std::cerr << "Tag " << processinghead->control_name.toStdString() << " did not end with correct tag! Ending tag of " << name.toString().toStdString() << " found!\n";
+											msg_error_tag_end_did_not_match(processinghead->control_name, name);
 											free_control(tree.treeroot);
 											goto jmp_ERROR_CLOSE;
 										}
@@ -1135,26 +1316,26 @@ int main(int argn, char **argv) {
 							outputfile << "\t}\n};\n";
 						}
 						else {
-							std::cerr << "Unknown tag found as child of ui tag." << '\n';
+							msg_error_unknown_tag(TagUi, name);
 							goto jmp_ERROR_CLOSE;
 						}
 					}
 
 					// Check that end tag we hit was "ui".
 					if(xmlreader.name() != TagUi) {
-						std::cerr << "Tag ui was not closed. Check tag endings inside of ui if ending tag exists.\n";
+						msg_error_tag_end_did_not_match(TagUi, xmlreader.name());
 						goto jmp_ERROR_CLOSE;
 					}
 				}
 				else {
-					std::cerr << "Unknown root tag found. Tag hit:" << name.toUtf8().toStdString() << '\n';
+					STANDARD_ERROR("Unknown root tag found. Tag hit:" << name.toUtf8().toStdString());
 					goto jmp_ERROR_CLOSE;
 				}
 			}
 		}
 
 		if(xmlreader.hasError()) {
-			std::cerr << "Error parsing XML: " << xmlreader.errorString().toStdString() << std::endl;
+			STANDARD_ERROR("Error parsing XML: " << xmlreader.errorString().toStdString());
 			goto jmp_ERROR_CLOSE;
 		}
 	}
