@@ -984,6 +984,7 @@ int main(int argn, char **argv) {
 														}
 														else{
 															std::cerr << "Unknown attribute in " << TagSlot.toStdString() << " tag." << '\n';
+															free_control(tree.treeroot);
 															goto jmp_ERROR_CLOSE;
 														}
 													}
