@@ -235,13 +235,12 @@ static const QString TagBool = QStringLiteral("bool");
 static const QString TagRect = QStringLiteral("rect");
 
 /*
-* List of attribute name for each tag in constant strings to avoid writting errors when used multiple times.
-*/
+ * List of attribute name for each tag in constant strings to avoid writting errors when used multiple times.
+ */
 static const QString TagObjectAttrName = QStringLiteral("name");
 static const QString TagControlAttrName = TagObjectAttrName;
 static const QString TagStructAttrName = TagObjectAttrName;
 static const QString TagIncludeAttrLocation = "location";
-
 
 /*
  * Just string for the "->" which is used in C/C++ reference member of pointer.
@@ -273,7 +272,7 @@ static inline void msg_error_end() {
 #define STANDARD_ERROR(msg) \
 	msg_error_start();        \
 	std::cerr << msg;         \
-	msg_error_end()           \
+	msg_error_end()
 
 /*
  * Standardized error for the unknown tag under some other tag.
@@ -297,9 +296,9 @@ static inline void msg_error_mandatory_attribute_missing(const QString &tag, con
 }
 
 /*
- * Standardized error for attribute no 
+ * Standardized error for attribute no
  */
-static inline void msg_error_attribute_value_out_of_bound(const QString &tag, const QString &attr){
+static inline void msg_error_attribute_value_out_of_bound(const QString &tag, const QString &attr) {
 	STANDARD_ERROR("Unknown value for attribute \"" << attr.toStdString() << "\" in \"" << TagInclude.toStdString() << "\" tag.");
 }
 
@@ -307,7 +306,7 @@ static inline void msg_error_attribute_value_out_of_bound(const QString &tag, co
  * Standarsized error for the mandatory tag has not been given.
  */
 static inline void msg_error_mandatory_tag_missing(const QString &tag, const QString &missingtag) {
-	STANDARD_ERROR("Missing mandatory tag inside tag \"" << tag.toStdString() << "\". Tag missing is \"" << missingtag.toStdString() <<  "\"");
+	STANDARD_ERROR("Missing mandatory tag inside tag \"" << tag.toStdString() << "\". Tag missing is \"" << missingtag.toStdString() << "\"");
 }
 
 /*
@@ -352,8 +351,7 @@ static void free_control(ControlNode *root) {
 	ControlNode *head = root;
 	ControlNode *freeme;
 	// Move to child leaf before starting to delete.
-	while(head->firstchild != nullptr)
-		head = head->firstchild;
+	while(head->firstchild != nullptr) head = head->firstchild;
 
 	// From the "first" leaf start moving leaf to leaf deleting control as we go.
 	while(head != root) {
@@ -365,8 +363,7 @@ static void free_control(ControlNode *root) {
 				delete freeme;
 
 				// Sibling may go deeper then leaf we were at.
-				while(head->firstchild != nullptr)
-					head = head->firstchild;
+				while(head->firstchild != nullptr) head = head->firstchild;
 
 				// We are going to free this control regardless.
 				freeme = head;
@@ -383,8 +380,8 @@ static void free_control(ControlNode *root) {
 
 /*
  * Support function to genericly free members or a QList. Leaves dangling pointers as it may not be nessacary to remove them.
-*/
-template<typename T> static void free_qlist_members(QList<T*> &list){
+ */
+template <typename T> static void free_qlist_members(QList<T *> &list) {
 	for(T *freeme : list) delete freeme;
 }
 
@@ -584,7 +581,7 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 
 						// Name is mandatory so check it is there.
 						if(nameobj == Empty) {
-							msg_error_mandatory_attribute_missing(TagObject , TagObjectAttrName);
+							msg_error_mandatory_attribute_missing(TagObject, TagObjectAttrName);
 							RETURN_ERROR;
 						}
 
@@ -957,8 +954,7 @@ int main(int argn, char **argv) {
 							QXmlStreamAttributes attrs = xmlreader.attributes();
 
 							// Assume system include by default.
-							enum { LOCAL,
-							       SYSTEM } localorsystem = SYSTEM;
+							enum { LOCAL, SYSTEM } localorsystem = SYSTEM;
 							for(int i = 0; i < attrs.size(); i++) {
 								QStringView attrname = attrs.at(i).name();
 								if(attrname == TagIncludeAttrLocation) {
@@ -1007,7 +1003,7 @@ int main(int argn, char **argv) {
 								if(attrname == "name") {
 									classname = attrs.at(i).value();
 								}
-								else{
+								else {
 									msg_error_unknown_attribute(TagStruct, attrname);
 									goto jmp_ERROR_CLOSE;
 								}
@@ -1021,11 +1017,11 @@ int main(int argn, char **argv) {
 							// Start generating the struct
 							outputfile << QByteArray("\nstruct ") << classname << " {\n\n";
 
-							// Support macro to have less typing per error.
-							#define ERROR_CLOSE                \
-								free_qlist_members(connections); \
-								free_control(tree.treeroot);     \
-								goto jmp_ERROR_CLOSE
+// Support macro to have less typing per error.
+#define ERROR_CLOSE                \
+	free_qlist_members(connections); \
+	free_control(tree.treeroot);     \
+	goto jmp_ERROR_CLOSE
 
 							// Pointer to the first children of the root control.
 							// NOTE: Root does not exist as ControlNode.
@@ -1046,9 +1042,9 @@ int main(int argn, char **argv) {
 								QString slot;
 								struct {
 									bool slotissignal : 1;
-								}flags;
+								} flags;
 							};
-							QList<Connection*> connections = {};
+							QList<Connection *> connections = {};
 
 							// Processing head for the treeroot.
 							// Initialized to the address of treeroot so that first child can be allocated like there is `ControlNode`.
@@ -1096,14 +1092,14 @@ int main(int argn, char **argv) {
 										}
 										else if(name == TagConnection) {
 
-										#define CHECK_NO_ATTRIBUTE_CONNECTION(tag)          \
-											{                                                 \
-												if(xmlreader.attributes().length() > 0) {       \
-													msg_error_attribute_in_no_attribute_tag(tag); \
-													delete newconnection;                         \
-													ERROR_CLOSE;                                  \
-												}                                               \
-											}                                                 \
+#define CHECK_NO_ATTRIBUTE_CONNECTION(tag)          \
+	{                                                 \
+		if(xmlreader.attributes().length() > 0) {       \
+			msg_error_attribute_in_no_attribute_tag(tag); \
+			delete newconnection;                         \
+			ERROR_CLOSE;                                  \
+		}                                               \
+	}
 
 											// Create new connection. One needs to speficy some child tags for some information.
 											// This information is plug straight to `Connection` structure.
@@ -1137,17 +1133,18 @@ int main(int argn, char **argv) {
 														QStringView name = attr.name();
 														if(name == "issignal") {
 															QStringView value = attr.value();
-															if(value == "true"){
+															if(value == "true") {
 																newconnection->flags.slotissignal = true;
 															}
-															else if (value == "false"); // Value is already false...
-															else{
+															else if(value == "false")
+																; // Value is already false...
+															else {
 																msg_error_unknown_attribute(TagSlot, name);
 																delete newconnection;
 																ERROR_CLOSE;
 															}
 														}
-														else{
+														else {
 															msg_error_unknown_attribute(TagSlot, name);
 															delete newconnection;
 															ERROR_CLOSE;
@@ -1191,7 +1188,7 @@ int main(int argn, char **argv) {
 											// Add new connection to the the processing list.
 											connections.append(newconnection);
 
-											#undef CHECK_NO_ATTRIBUTE_CONNECTION
+#undef CHECK_NO_ATTRIBUTE_CONNECTION
 										}
 										else if(name.startsWith(QString("p."))) {
 											// We have property directly under control without properties tag.
@@ -1306,13 +1303,13 @@ int main(int argn, char **argv) {
 
 							// We need to add the connections to here.
 							// NOTE: We assume sender and receiver as pointers type variables and that callbacks have parameters and class names.
-							for (const auto connection : connections) {
+							for(const auto connection : connections) {
 								outputfile << "\t\tQObject::connect(" << connection->sender << ", SIGNAL(" << connection->signal << "), " << connection->receiver << ", SLOT(" << connection->slot << "));\n";
 								delete connection;
 							}
 
-							// Outside of this bracket errors need not to free the memory.
-							#undef ERROR_CLOSE
+// Outside of this bracket errors need not to free the memory.
+#undef ERROR_CLOSE
 
 							// We need to close the `setup method`.
 							outputfile << "\t}\n};\n";
