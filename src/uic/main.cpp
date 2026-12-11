@@ -147,6 +147,9 @@ typedef struct ControlProperty {
 	ParameterList parameters;
 } ControlProperty;
 
+/*
+ * Since multiple places need to free a parameter list have a function to free them.
+ */
 static void free_parameter_list(ParameterList &list) {
 	for(auto param : list) {
 		switch(*param.type) {
