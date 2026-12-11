@@ -296,7 +296,7 @@ static inline void msg_error_mandatory_attribute_missing(const QString &tag, con
 }
 
 /*
- * Standardized error for attribute no
+ * Standardized error for attribute been out of specified values.
  */
 static inline void msg_error_attribute_value_out_of_bound(const QString &tag, const QString &attr) {
 	STANDARD_ERROR("Unknown value for attribute \"" << attr.toStdString() << "\" in \"" << TagInclude.toStdString() << "\" tag.");
@@ -1092,6 +1092,8 @@ int main(int argn, char **argv) {
 										}
 										else if(name == TagConnection) {
 
+// Since in multiple places we need to check tag has no attributes we have a macro to this check.
+// Subfunction value we would need to check anyway.
 #define CHECK_NO_ATTRIBUTE_CONNECTION(tag)          \
 	{                                                 \
 		if(xmlreader.attributes().length() > 0) {       \
