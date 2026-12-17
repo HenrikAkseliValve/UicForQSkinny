@@ -381,7 +381,7 @@ static void free_control(ControlNode *root) {
 /*
  * Support function to genericly free members or a QList. Leaves dangling pointers as it may not be nessacary to remove them.
  */
-template <typename T> static void free_qlist_members(QList<T *> &list) {
+template <typename T> static inline void free_qlist_members(QList<T *> &list) {
 	for(T *freeme : list) delete freeme;
 }
 
