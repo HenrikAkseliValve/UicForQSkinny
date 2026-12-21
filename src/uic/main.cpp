@@ -38,6 +38,7 @@ enum ValueType {
 	CSTRING,
 	SSTRING,
 	BOOL,
+	ENUM,
 	RECT,
 };
 
@@ -232,6 +233,7 @@ static const QString TagQString = QStringLiteral("qstring");
 static const QString TagCString = QStringLiteral("cstring");
 static const QString TagSString = QStringLiteral("sstring");
 static const QString TagBool = QStringLiteral("bool");
+static const QString TagEnum = QStringLiteral("enum");
 static const QString TagRect = QStringLiteral("rect");
 
 /*
@@ -645,6 +647,11 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 
 						stack.top().first.append(new ValueString(ValueType::BOOL, boolean));
 					}
+					else if(name == TagEnum) {
+						CHECK_NO_ATTRIBTUES(TagEnum);
+						QString enumValue = parse_text_tag(reader, TagEnum);
+						stack.top().first.append(new ValueString(ValueType::ENUM, enumValue));
+					}
 					else if(name == TagRect) {
 
 						CHECK_NO_ATTRIBTUES(TagRect);
@@ -799,6 +806,7 @@ static void generate_controls_setup(QTextStream &stream, ControlNode *node) {
 						break;
 					case ValueType::NUMBER:
 					case ValueType::BOOL:
+					case ValueType::ENUM:
 						// We have previously already handled the number and bool to be
 						// correct format so we can just push them to the stream.
 						stream << types.str->value;
