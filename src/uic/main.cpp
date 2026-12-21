@@ -747,10 +747,38 @@ static ControlNode *allocate_control_node(QString cntrlname, QString varname, Co
 }
 
 /*
- * Add given string to the stream by adding quotes around it.
+ * Add given string to the stream by adding quotes around it. Also sanity checks the string for quote marks and other specials.
  */
 static void generate_controls_setup_string_helper(QTextStream &stream, QString &value) {
-	stream << "\"" << value << "\"";
+	// Add the starting quotation marks.
+	stream << '\"';
+
+	// There are some character that should be specially handled so that they come out right
+	// and do not cause odd cutts in the strings.
+	for(QChar c : value) {
+		if(c == '\"') {
+			stream << "\\\"";
+		}
+		else if(c == '\\') {
+			stream << "\\\\";
+		}
+		else if(c == '\n') {
+			stream << "\\n";
+		}
+		else if(c == '\e') {
+			stream << "\\e";
+		}
+		else if(c == '\r') {
+			stream << "\\r";
+		}
+		else {
+			// Add the character to the stream since it is supose to be safe after checks.
+			stream << value;
+		}
+	}
+
+	// Add the ending quotation mark.
+	stream << '\"';
 }
 
 /*
