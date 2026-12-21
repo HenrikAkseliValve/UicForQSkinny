@@ -390,7 +390,7 @@ template <typename T> static inline void free_qlist_members(QList<T *> &list) {
 /*
  * Parse a internals of pure text tag. Needs tag name for the error messages.
  */
-static QString parse_text_tag(QXmlStreamReader *reader, QString nodename) {
+static QString parse_text_tag(QXmlStreamReader *reader, const QString &nodename) {
 	auto nodeid = reader->readNext();
 	if(nodeid == QXmlStreamReader::TokenType::Characters) {
 
