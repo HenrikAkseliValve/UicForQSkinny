@@ -114,8 +114,8 @@ Note that in tables below tag names may have text surrounded by "<" ">". These m
 	:widths: 25 25 50
 
 	+------------------------+----------------------------------+---------------------------------------------------------------------------+
-	| **struct**                                                | Start generating a UI class. Under this tag go properties and             |
-	|                                                           | subcontrols.                                                              |
+	| **struct**                                                | Start generating a UI class. Under this tag is properties of the parent   |
+	|                                                           | and subcontrols.                                                          |
 	|                                                           |                                                                           |
 	|                                                           | Since origin.                                                             |
 	+------------------------+----------------------------------+---------------------------------------------------------------------------+
@@ -127,6 +127,10 @@ Note that in tables below tag names may have text surrounded by "<" ">". These m
 	| Acceptable children    | c.<control>                      | Since origin.                                                             |
 	|                        |                                  |                                                                           |
 	|                        | <control>                        |                                                                           |
+	+------------------------+----------------------------------+---------------------------------------------------------------------------+
+	|                        | p.<property>                     | Since origin.                                                             |
+	+------------------------+----------------------------------+---------------------------------------------------------------------------+
+	|                        | properties                       | Since origin.                                                             |
 	+------------------------+----------------------------------+---------------------------------------------------------------------------+
 
 .. table::

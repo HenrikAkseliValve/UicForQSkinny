@@ -168,35 +168,30 @@ static void free_parameter_list(ParameterList &list) {
 	}
 }
 
+// Forward decleration.
+struct ControlNode;
+
 /*
- * Control node is the n-tree node representing a control. Tree is generated parent to child. Parent only connections
- * to one sibling which connections to other childer. This done because easy dynamic response and we most likelly
- * have to multiple passes of generation.
+ * Structure stores a base control tree of ControlNodes. Base can have properties a variable name but mainly has pointers to
+ * to ControlNode children.
+ *
+ * Note that ControlNode structure is made out of ControlTree structure.
  */
-typedef struct ControlNode {
-	// Pointer to sibling of this control.
-	struct ControlNode *sibling;
+struct ControlTree {
+	// Pointer to sibling of ControlNode or to the tree of ControlNodes.
+	ControlNode *next;
+
 	// Pointer to to last child control of this control.
 	// USE ADDING NOT FOR PROCESSING!
-	struct ControlNode *lastchild;
+	ControlNode *lastchild;
+
 	// Name of the variable in the structure.
-	QString variable_name;
-	// Pointer to first child of this control which through you get the other childern.
-	struct ControlNode *firstchild;
-	// Pointer to the parent control.
-	struct ControlNode *parent;
-	// Name of the control.
-	QString control_name;
+	QString variablename;
+
 	// Properties to be set during the setup call.
 	QList<ControlProperty *> properties;
-	// Flag zone for the control to save memory on bools.
-	struct {
-		// Indicates was the control prefixed with "c:" or not when parsed.
-		// TODO: Is there a way get rid of this....
-		bool prefixed : 1;
-	} flags;
 
-	~ControlNode() {
+	~ControlTree() {
 		// We need to deallocate the properties.
 		// We do not deallocate ConrolNode pointers to keep a processing not hit free after use.
 		for(auto prop : this->properties) {
@@ -204,7 +199,29 @@ typedef struct ControlNode {
 			delete prop;
 		}
 	}
+};
 
+/*
+ * Control node is the n-tree node representing a control. Tree is generated parent to child. Parent only connections
+ * to one sibling which connections to other childer. This done because easy dynamic response and we most likelly
+ * have to multiple passes of generation.
+ */
+typedef struct ControlNode : ControlTree {
+	// Pointer to first child of this control which through you get the other childern.
+	struct ControlNode *firstchild;
+
+	// Pointer to the parent control.
+	struct ControlNode *parent;
+
+	// Name of the control.
+	QString controlname;
+
+	// Flag zone for the control to save memory on bools.
+	struct {
+		// Indicates was the control prefixed with "c:" or not when parsed.
+		// TODO: Is there a way get rid of this....
+		bool prefixed : 1;
+	} flags;
 } ControlNode;
 
 /*
@@ -358,10 +375,10 @@ static void free_control(ControlNode *root) {
 	// From the "first" leaf start moving leaf to leaf deleting control as we go.
 	while(head != root) {
 		freeme = head;
-		if(head->sibling != nullptr) {
+		if(head->next != nullptr) {
 			do {
 				// Free previous sibling
-				head = head->sibling;
+				head = head->next;
 				delete freeme;
 
 				// Sibling may go deeper then leaf we were at.
@@ -369,7 +386,7 @@ static void free_control(ControlNode *root) {
 
 				// We are going to free this control regardless.
 				freeme = head;
-			} while(head->sibling != nullptr);
+			} while(head->next != nullptr);
 		}
 		// Free the last child.
 		head = head->parent;
@@ -537,10 +554,10 @@ static inline bool move_to_next_token_in_element(QXmlStreamReader *reader, QXmlS
 static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tagname, QString propname) {
 // Support macro for the repeative task of freeing allocated memory in-case of
 // parsing error.
-#define RETURN_ERROR \
-	{                  \
-		delete prop;     \
-		return nullptr;  \
+#define RETURN_ERROR                  \
+	{                                   \
+		delete prop;                      \
+		return nullptr;                   \
 	}
 
 // Support macro to check in this function that tag which does not have attributes does not have attributes.
@@ -762,14 +779,14 @@ static ControlProperty *parse_pdotproperty_tag(QXmlStreamReader *reader, QString
  */
 static ControlNode *allocate_control_node(QString cntrlname, QString varname, ControlNode *parent, bool prefixed) {
 	ControlNode *newnode = new ControlNode;
-	newnode->sibling = nullptr;
+	newnode->next = nullptr;
 	newnode->firstchild = nullptr;
 	// NOTE: Pointer trick to avoid checking does firstchild exist or not.
 	//       Works only if sibling is the first pointer the list.
 	newnode->lastchild = (ControlNode *)&newnode->firstchild;
 	newnode->parent = parent;
-	newnode->control_name = cntrlname;
-	newnode->variable_name = varname;
+	newnode->controlname = cntrlname;
+	newnode->variablename = varname;
 	newnode->flags.prefixed = prefixed;
 	return newnode;
 }
@@ -801,7 +818,7 @@ static void generate_controls_setup_string_helper(QTextStream &stream, QString &
 		}
 		else {
 			// Add the character to the stream since it is supose to be safe after checks.
-			stream << value;
+			stream << c;
 		}
 	}
 
@@ -810,21 +827,14 @@ static void generate_controls_setup_string_helper(QTextStream &stream, QString &
 }
 
 /*
- * Generate the setup commands for given control.
+ * Generate the properties from give list of properties.
  */
-static void generate_controls_setup(QTextStream &stream, ControlNode *node) {
-	// Generate the allocation command.
-	// NOTE: We do not need to deacllocate long as QQuick scene had pointer to this.
-	stream << "\t\t" << node->variable_name << " = new " << node->control_name << "(" << node->parent->variable_name << ");\n";
-
-	// Set the variable name as the object name for easier to find the control.
-	stream << "\t\t" << node->variable_name << RefPointer << "setObjectName(QString(\"" << node->variable_name << "\"));\n";
-
+static void generate_properties(QTextStream &stream, QList<ControlProperty *> properties, const QString &varname) {
 	// Generate property setters.
-	for(auto &property : node->properties) {
+	for(auto &property : properties) {
 		QString propname = property->property;
 
-		stream << "\t\t" << node->variable_name << RefPointer << "set" << propname << "(";
+		stream << "\t\t" << varname << RefPointer << "set" << propname << "(";
 
 		// How paramter is given out depends upon it's type.
 		//
@@ -858,7 +868,7 @@ static void generate_controls_setup(QTextStream &stream, ControlNode *node) {
 						stack.append(std::pair<ParameterList &, int>(types.obj->parameters, 0));
 						break;
 					case ValueType::RECT:
-						stream << "QRect(" << types.rect->x << types.rect->y << types.rect->width << types.rect->height << ")";
+						stream << "QRect(" << types.rect->x << ", " << types.rect->y << ", " << types.rect->width << ", " << types.rect->height << ")";
 						break;
 					case ValueType::NUMBER:
 					case ValueType::BOOL:
@@ -894,6 +904,20 @@ static void generate_controls_setup(QTextStream &stream, ControlNode *node) {
 		} while(true);
 		stream << ";\n";
 	}
+}
+
+/*
+ * Generate the setup commands for given control.
+ */
+static void generate_controls_setup(QTextStream &stream, ControlNode *node) {
+	// Generate the allocation command.
+	// NOTE: We do not need to deacllocate long as QQuick scene had pointer to this.
+	stream << "\t\t" << node->variablename << " = new " << node->controlname << "(" << node->parent->variablename << ");\n";
+
+	// Set the variable name as the object name for easier to find the control.
+	stream << "\t\t" << node->variablename << RefPointer << "setObjectName(QString(\"" << node->variablename << "\"));\n";
+
+	generate_properties(stream, node->properties, node->variablename);
 
 	// Have some space at the end for confurtable human review.
 	stream << "\n";
@@ -1092,18 +1116,14 @@ int main(int argn, char **argv) {
 // Support macro to have less typing per error.
 #define ERROR_CLOSE                \
 	free_qlist_members(connections); \
-	free_control(tree.treeroot);     \
+	free_control(tree.next);         \
 	goto jmp_ERROR_CLOSE
 
 							// Pointer to the first children of the root control.
 							// NOTE: Root does not exist as ControlNode.
-							struct {
-								ControlNode *treeroot;
-								ControlNode *lastchild;
-								QString setupparm;
-							} tree;
-							tree.lastchild = (ControlNode *)&tree.treeroot;
-							tree.setupparm = "parent";
+							ControlTree tree;
+							tree.lastchild = (ControlNode *)&tree.next;
+							tree.variablename = "parent";
 
 							// If signals and slot are connected we need to store them for later. Since we do not know which order
 							// memory is allocated we first allocate memory for each control and then print out connections.
@@ -1322,7 +1342,7 @@ int main(int argn, char **argv) {
 											ControlNode *newnode = allocate_control_node(QString(name), QString(varname), processinghead, prefixed);
 
 											// Move processing head to the new child after we have updated current controls children status.
-											processinghead->lastchild->sibling = newnode;
+											processinghead->lastchild->next = newnode;
 											processinghead->lastchild = newnode;
 											processinghead = newnode;
 
@@ -1334,8 +1354,8 @@ int main(int argn, char **argv) {
 									{
 										// We need to check that tag ending is the correct one.
 										QStringView name = xmlreader.name();
-										if(!(processinghead->control_name == name || (processinghead->flags.prefixed && processinghead->control_name == name.sliced(2)))) {
-											msg_error_tag_end_did_not_match(processinghead->control_name, name);
+										if(!(processinghead->controlname == name || (processinghead->flags.prefixed && processinghead->controlname == name.sliced(2)))) {
+											msg_error_tag_end_did_not_match(processinghead->controlname, name);
 											ERROR_CLOSE;
 										}
 
@@ -1348,13 +1368,17 @@ int main(int argn, char **argv) {
 
 							// Adding `setup` method.
 							// NOTE: We start with newline so that there is padding whatever is above the setup.
-							outputfile << "\n\tvoid setup(QskItem *" << tree.setupparm << ") {\n";
+							outputfile << "\n\tvoid setup(QskItem *" << tree.variablename << ") {\n";
+
+							// Handle root item's property list.
+							generate_properties(outputfile, tree.properties, tree.variablename);
+							outputfile << "\n";
 
 							// Second pass to the node tree.
 							// We first go to deep and then start processing siblings, if sibling has children process them and go up the tree.
 							//
 							// Free the memory as you go so that we do not need to have third pass for the memory freeing good points.
-							ControlNode *head = tree.treeroot;
+							ControlNode *head = tree.next;
 
 							while(head->firstchild != nullptr) {
 								// Again we should generate what we are pointing at right now before moving to parent.
@@ -1362,16 +1386,16 @@ int main(int argn, char **argv) {
 								head = head->firstchild;
 							}
 							ControlNode *temp;
-							while(head != (ControlNode *)&tree.treeroot) {
+							while(head != (ControlNode *)&tree.next) {
 
 								temp = head;
-								if(head->sibling != nullptr) {
+								if(head->next != nullptr) {
 									do {
 
 										// Before moving to next sibling we should generate what we are pointing at right now.
 										generate_controls_setup(outputfile, head);
 
-										head = head->sibling;
+										head = head->next;
 										delete temp;
 
 										while(head->firstchild != nullptr) {
@@ -1381,7 +1405,7 @@ int main(int argn, char **argv) {
 										}
 
 										temp = head;
-									} while(head->sibling != nullptr);
+									} while(head->next != nullptr);
 
 									// We need to generate before leaving since current thing head is pointing is not generated.
 									generate_controls_setup(outputfile, head);
