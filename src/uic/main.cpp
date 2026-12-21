@@ -390,7 +390,7 @@ template <typename T> static inline void free_qlist_members(QList<T *> &list) {
 /*
  * Parse a internals of pure text tag. Needs tag name for the error messages.
  */
-static QString parse_text_tag(QXmlStreamReader *reader, const QString &nodename) {
+static QString parse_text_tag(QXmlStreamReader *reader, const QString &nodename, bool &ok) {
 	auto nodeid = reader->readNext();
 	if(nodeid == QXmlStreamReader::TokenType::Characters) {
 
@@ -401,20 +401,26 @@ static QString parse_text_tag(QXmlStreamReader *reader, const QString &nodename)
 
 		reader->readNext();
 		if(reader->isEndElement()) {
-			if(reader->name() == nodename) return returner;
+			if(reader->name() == nodename) {
+				ok = true;
+				return returner;
+			}
 			else {
 				msg_error_tag_end_did_not_match(nodename, reader->name());
-				exit(1);
+				ok = false;
+				return Empty;
 			}
 		}
 		else {
 			msg_error_tag_should_have_only_general_text(nodename);
-			exit(1);
+			ok = false;
+			return Empty;
 		}
 	}
 	else {
 		msg_error_tag_should_have_only_general_text(nodename);
-		exit(1);
+		ok = false;
+		return Empty;
 	}
 }
 
@@ -422,7 +428,11 @@ static QString parse_text_tag(QXmlStreamReader *reader, const QString &nodename)
  * If tag only accepts an integer child this function can be used to parse the result.
  */
 static QString parse_integer_tag(QXmlStreamReader *reader, QString nodename, bool &ok) {
-	QString text = parse_text_tag(reader, nodename);
+	QString text = parse_text_tag(reader, nodename, ok);
+
+	if(ok == false) {
+		return Empty;
+	}
 
 	// If we get empty text we interpert it as zero.
 	if(text.isEmpty()) {
@@ -459,16 +469,20 @@ static QString parse_integer_tag(QXmlStreamReader *reader, QString nodename, boo
  * Parse a floating point from the text string.
  */
 static QString parse_float_tag(QXmlStreamReader *reader, QString nodename, bool &ok) {
-	QString text = parse_text_tag(reader, nodename);
+	QString text = parse_text_tag(reader, nodename, ok);
 
-	// Check if the text is a valid float representation
-	int i = 0;
+	if(ok == false) {
+		return Empty;
+	}
 
 	// Special handle case where string is empty. This is interperted as zero.
 	if(text.isEmpty()) {
 		ok = true;
 		return Zero;
 	}
+
+	// Check if the text is a valid float representation
+	int i = 0;
 
 	// Check for optional sign
 	if(text[0] == '+' || text[0] == '-') {
@@ -600,25 +614,37 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 
 						bool ok;
 						QString number = parse_float_tag(reader, TagNumber, ok);
-						if(!ok) return nullptr;
+						if(!ok) RETURN_ERROR;
 						stack.top().first.append(new ValueString(ValueType::NUMBER, number));
 					}
 					else if(name == TagQString) {
 						CHECK_NO_ATTRIBTUES(TagQString);
-						stack.top().first.append(new ValueString(ValueType::QSTRING, parse_text_tag(reader, TagQString)));
+						bool ok;
+						QString value = parse_text_tag(reader, TagQString, ok);
+						if(ok == false) RETURN_ERROR;
+						stack.top().first.append(new ValueString(ValueType::QSTRING, value));
 					}
 					else if(name == TagCString) {
 						CHECK_NO_ATTRIBTUES(TagCString);
-						stack.top().first.append(new ValueString(ValueType::CSTRING, parse_text_tag(reader, TagCString)));
+						bool ok;
+						QString value = parse_text_tag(reader, TagCString, ok);
+						if(ok == false) RETURN_ERROR;
+						stack.top().first.append(new ValueString(ValueType::CSTRING, value));
 					}
 					else if(name == TagSString) {
 						CHECK_NO_ATTRIBTUES(TagSString);
-						stack.top().first.append(new ValueString(ValueType::SSTRING, parse_text_tag(reader, TagSString)));
+						bool ok;
+						QString value = parse_text_tag(reader, TagSString, ok);
+						if(ok == false) RETURN_ERROR
+						stack.top().first.append(new ValueString(ValueType::SSTRING, value));
 					}
 					else if(name == TagBool) {
 						CHECK_NO_ATTRIBTUES(TagBool);
 
-						QString boolean = parse_text_tag(reader, TagBool);
+						bool ok;
+						QString boolean = parse_text_tag(reader, TagBool, ok);
+						if(ok == false) RETURN_ERROR;
+
 						// Check that we have ether true or false or any upper case variant.
 						//
 						// NOTE: Qt's `QString::toLower()` makes a copy so we are avoiding that here.
@@ -649,7 +675,9 @@ static ControlProperty *parse_property_tag(QXmlStreamReader *reader, QString tag
 					}
 					else if(name == TagEnum) {
 						CHECK_NO_ATTRIBTUES(TagEnum);
-						QString enumValue = parse_text_tag(reader, TagEnum);
+						bool ok;
+						QString enumValue = parse_text_tag(reader, TagEnum, ok);
+						if(ok == false) RETURN_ERROR;
 						stack.top().first.append(new ValueString(ValueType::ENUM, enumValue));
 					}
 					else if(name == TagRect) {
@@ -975,15 +1003,21 @@ int main(int argn, char **argv) {
 						name = xmlreader.name();
 						if(name == TagExportMacro) {
 							// Do not allow anything else then character node.
-							exportmacro = parse_text_tag(&xmlreader, TagExportMacro);
+							bool ok;
+							exportmacro = parse_text_tag(&xmlreader, TagExportMacro, ok);
+							if(ok == false) goto jmp_ERROR_CLOSE;
 						}
 						else if(name == TagAuthor) {
 							// Do not allow anything else then character node.
-							author = parse_text_tag(&xmlreader, TagAuthor);
+							bool ok;
+							author = parse_text_tag(&xmlreader, TagAuthor, ok);
+							if(ok == false) goto jmp_ERROR_CLOSE;
 						}
 						else if(name == TagDescription) {
 							// Do not allow anything else then character node.
-							description = parse_text_tag(&xmlreader, TagDescription);
+							bool ok;
+							description = parse_text_tag(&xmlreader, TagDescription, ok);
+							if(ok == false) goto jmp_ERROR_CLOSE;
 						}
 						else if(name == TagInclude) {
 							// Check the 'location' attribute
@@ -1010,7 +1044,9 @@ int main(int argn, char **argv) {
 							}
 
 							// Read the include value
-							QString include = QString(parse_text_tag(&xmlreader, TagInclude));
+							bool ok;
+							QString include = parse_text_tag(&xmlreader, TagInclude, ok);
+							if(ok == false) goto jmp_ERROR_CLOSE;
 
 							if(localorsystem == SYSTEM) localincludes.append(include);
 							else systemincludes.append(include);
@@ -1152,17 +1188,29 @@ int main(int argn, char **argv) {
 												if(name == TagSender) {
 													CHECK_NO_ATTRIBUTE_CONNECTION(TagSender);
 
-													newconnection->sender = parse_text_tag(&xmlreader, TagSender);
+													bool ok;
+													newconnection->sender = parse_text_tag(&xmlreader, TagSender, ok);
+													if(ok == false) {
+														ERROR_CLOSE;
+													}
 												}
 												else if(name == TagSignal) {
 													CHECK_NO_ATTRIBUTE_CONNECTION(TagSignal);
 
-													newconnection->signal = parse_text_tag(&xmlreader, TagSignal);
+													bool ok;
+													newconnection->signal = parse_text_tag(&xmlreader, TagSignal, ok);
+													if(ok == false) {
+														ERROR_CLOSE;
+													}
 												}
 												else if(name == TagReceiver) {
 													CHECK_NO_ATTRIBUTE_CONNECTION(TagReceiver);
 
-													newconnection->receiver = parse_text_tag(&xmlreader, TagReceiver);
+													bool ok;
+													newconnection->receiver = parse_text_tag(&xmlreader, TagReceiver, ok);
+													if(ok == false) {
+														ERROR_CLOSE;
+													}
 												}
 												else if(name == TagSlot) {
 													// Check optional attributes about the signal.
@@ -1189,7 +1237,11 @@ int main(int argn, char **argv) {
 														}
 													}
 
-													newconnection->slot = parse_text_tag(&xmlreader, TagSlot);
+													bool ok;
+													newconnection->slot = parse_text_tag(&xmlreader, TagSlot, ok);
+													if(ok == false) {
+														ERROR_CLOSE;
+													}
 												}
 												else {
 													msg_error_unknown_tag(TagConnection, name);
