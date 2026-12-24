@@ -1127,7 +1127,7 @@ int main(int argn, char **argv) {
 							// NOTE: Root does not exist as ControlNode.
 							ControlTree tree;
 							tree.lastchild = (ControlNode *)&tree.next;
-							tree.variablename = "parent";
+							tree.variablename = QStringLiteral("parent");
 
 							// If signals and slot are connected we need to store them for later. Since we do not know which order
 							// memory is allocated we first allocate memory for each control and then print out connections.
