@@ -1091,13 +1091,17 @@ int main(int argn, char **argv) {
 								outputfile << QByteArray("#include \"") << include.toUtf8() << "\"\n";
 							}
 
-							// Extract classname attribute
+							// Extract classname and optional attributes
 							QXmlStreamAttributes attrs = xmlreader.attributes();
 							QStringView classname;
+							QStringView classparenttype = QStringLiteral("QskItem");
 							for(int i = 0; i < attrs.size(); i++) {
 								QStringView attrname = attrs.at(i).name();
 								if(attrname == "name") {
 									classname = attrs.at(i).value();
+								}
+								else if(attrname == "parent"){
+									classparenttype = attrs.at(i).value();
 								}
 								else {
 									msg_error_unknown_attribute(TagStruct, attrname);
@@ -1368,7 +1372,7 @@ int main(int argn, char **argv) {
 
 							// Adding `setup` method.
 							// NOTE: We start with newline so that there is padding whatever is above the setup.
-							outputfile << "\n\tvoid setup(QskItem *" << tree.variablename << ") {\n";
+							outputfile << "\n\tvoid setup(" << classparenttype << " *" << tree.variablename << ") {\n";
 
 							// Handle root item's property list.
 							generate_properties(outputfile, tree.properties, tree.variablename);

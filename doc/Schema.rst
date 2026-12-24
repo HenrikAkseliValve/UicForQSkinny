@@ -124,6 +124,12 @@ Note that in tables below tag names may have text surrounded by "<" ">". These m
 	|                        |                                  | Mandatory.                                                                |
 	|                        |                                  | Since origin.                                                             |
 	+------------------------+----------------------------------+---------------------------------------------------------------------------+
+	|                        | parent                           | Parent class of the root control. This effects parameter variable type in |
+	|                        |                                  | the setup function.                                                       |
+	|                        |                                  |                                                                           |
+	|                        |                                  | Optional. Defaults to `QskItem`.                                          |
+	|                        |                                  | Since origin.                                                             |
+	+------------------------+----------------------------------+---------------------------------------------------------------------------+
 	| Acceptable children    | c.<control>                      | Since origin.                                                             |
 	|                        |                                  |                                                                           |
 	|                        | <control>                        |                                                                           |
