@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui>
+	<include>qskinny/QskLinearBox.h</include>
+	<include>qskinny/QskPushButton.h</include>
+	<include>qskinny/QskProgressBar.h</include>
+	<include>qskinny/QskTextLabel.h</include>
+	<description>Simple UI example with progress bar and two buttons.</description>
+	<author>Henrik Valve</author>
+	<struct name="ProgressUI" parent="QskLinearBox">
+		<properties>
+		<p.Orientation><enum>Qt::Orientation::Vertical</enum></p.Orientation>
+		</properties>
+		<QskTextLabel name="lbl_item">
+			<p.Text><qstring>Nothing to process.....</qstring></p.Text>
+			<p.Alignment><enum>Qt::AlignmentFlag::AlignHCenter</enum></p.Alignment>
+		</QskTextLabel>
+		<QskProgressBar name="progress" />
+		<QskLinearBox name="btn_foreground">
+			<QskPushButton name="btn_activate">
+				<p.Text><qstring>Activate</qstring></p.Text>
+			</QskPushButton>
+			<QskPushButton name="btn_cancel">
+				<properties>
+					<Enabled><bool>false</bool></Enabled>
+					<Text><qstring>Cancel</qstring></Text>
+				</properties>
+			</QskPushButton>
+		</QskLinearBox>
+		<connection>
+			<sender>btn_activate</sender>
+			<signal>released()</signal>
+			<receiver>parent</receiver>
+			<slot>on_start()</slot>
+		</connection>
+		<connection>
+			<sender>btn_cancel</sender>
+			<signal>released()</signal>
+			<receiver>parent</receiver>
+			<slot>on_cancel()</slot>
+		</connection>
+	</struct>
+</ui>

@@ -40,6 +40,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core)
+
 qt_standard_project_setup()
 
 qt_add_executable(qskuic
@@ -63,3 +64,29 @@ If(SPHINX_EXECUTABLE)
 else()
 	message(STATUS "Sphinx document generator not found.")
 endif()
+
+#############################################
+# Use locally build QSkinny for examples.   #
+#############################################
+function(setup_qskinnyuic)
+	include_directories(${CMAKE_CURRENT_BINARY_DIR})
+endfunction()
+
+function(add_qskinnyuic_target source destination)
+
+	#TODO: Replace path here to take account different build configurations.
+	set(QSKINNY_UIC_EXECUTABLE "${CMAKE_BINARY_DIR}/Asan/qskuic")
+
+	add_custom_target(${destination}
+		COMMAND ${QSKINNY_UIC_EXECUTABLE} ${source} > ${destination}
+		COMMENT "Building UIC header for ${destination} from ${source}"
+		DEPENDS ${source} qskuic
+	)
+
+endfunction()
+
+
+#############################################
+# Add CMakeList.txt files from the examples #
+#############################################
+add_subdirectory("examples/progress-dialog")
