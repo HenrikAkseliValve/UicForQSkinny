@@ -992,7 +992,17 @@ int main(int argn, char **argv) {
 		outputfile.setDevice(stdoutqfile);
 	}
 
+	// Variable to store is there parsing error.
+	// Parsing error is non-zero value.
+	int parseerror = 0;
+#define ERROR_CLOSE       \
+	{                       \
+		parseerror = 1;       \
+		goto jmp_ERROR_CLOSE; \
+	}
+
 	{
+
 		// String to store information used in overviwer comment.
 		QString description = Empty;
 		QString author = Empty;
@@ -1029,19 +1039,19 @@ int main(int argn, char **argv) {
 							// Do not allow anything else then character node.
 							bool ok;
 							exportmacro = parse_text_tag(&xmlreader, TagExportMacro, ok);
-							if(ok == false) goto jmp_ERROR_CLOSE;
+							if(ok == false) ERROR_CLOSE;
 						}
 						else if(name == TagAuthor) {
 							// Do not allow anything else then character node.
 							bool ok;
 							author = parse_text_tag(&xmlreader, TagAuthor, ok);
-							if(ok == false) goto jmp_ERROR_CLOSE;
+							if(ok == false) ERROR_CLOSE;
 						}
 						else if(name == TagDescription) {
 							// Do not allow anything else then character node.
 							bool ok;
 							description = parse_text_tag(&xmlreader, TagDescription, ok);
-							if(ok == false) goto jmp_ERROR_CLOSE;
+							if(ok == false) ERROR_CLOSE;
 						}
 						else if(name == TagInclude) {
 							// Check the 'location' attribute
@@ -1058,19 +1068,19 @@ int main(int argn, char **argv) {
 									}
 									else if(value != "system") {
 										msg_error_attribute_value_out_of_bound(TagInclude, TagIncludeAttrLocation);
-										goto jmp_ERROR_CLOSE;
+										ERROR_CLOSE;
 									}
 								}
 								else {
 									msg_error_unknown_attribute(TagInclude, attrname);
-									goto jmp_ERROR_CLOSE;
+									ERROR_CLOSE;
 								}
 							}
 
 							// Read the include value
 							bool ok;
 							QString include = parse_text_tag(&xmlreader, TagInclude, ok);
-							if(ok == false) goto jmp_ERROR_CLOSE;
+							if(ok == false) ERROR_CLOSE;
 
 							if(localorsystem == SYSTEM) localincludes.append(include);
 							else systemincludes.append(include);
@@ -1105,23 +1115,23 @@ int main(int argn, char **argv) {
 								}
 								else {
 									msg_error_unknown_attribute(TagStruct, attrname);
-									goto jmp_ERROR_CLOSE;
+									ERROR_CLOSE;
 								}
 							}
 
 							if(classname == Empty) {
 								msg_error_mandatory_attribute_missing(TagStruct, TagStructAttrName);
-								goto jmp_ERROR_CLOSE;
+								ERROR_CLOSE;
 							}
 
 							// Start generating the struct
 							outputfile << QByteArray("\nstruct ") << classname << " {\n\n";
 
 // Support macro to have less typing per error.
-#define ERROR_CLOSE                \
+#define ERROR_CLOSE_CONTROL        \
 	free_qlist_members(connections); \
 	free_control(tree.next);         \
-	goto jmp_ERROR_CLOSE
+	ERROR_CLOSE;
 
 							// Pointer to the first children of the root control.
 							// NOTE: Root does not exist as ControlNode.
@@ -1150,7 +1160,7 @@ int main(int argn, char **argv) {
 								switch(token) {
 									case QXmlStreamReader::TokenType::Invalid:
 										STANDARD_ERROR("Invalid token encountered.");
-										ERROR_CLOSE;
+										ERROR_CLOSE_CONTROL;
 									case QXmlStreamReader::TokenType::StartElement:
 									{
 										QStringView name = xmlreader.name();
@@ -1159,7 +1169,7 @@ int main(int argn, char **argv) {
 											// Check that Properties tag does not have attributes.
 											if(xmlreader.attributes().count() > 0) {
 												msg_error_attribute_in_no_attribute_tag(TagProperties);
-												ERROR_CLOSE;
+												ERROR_CLOSE_CONTROL;
 											}
 
 											// We expect only properties of the current control here on out. Parse untill end of the tag is reached.
@@ -1175,14 +1185,14 @@ int main(int argn, char **argv) {
 														prop = parse_property_tag(&xmlreader, tagname, tagname);
 													}
 													if(prop == nullptr) {
-														ERROR_CLOSE;
+														ERROR_CLOSE_CONTROL;
 													}
 
 													processinghead->properties.append(prop);
 												}
 												else {
 													STANDARD_ERROR("Expected start token for the property tag inside \"properties\", got token: " << token);
-													ERROR_CLOSE;
+													ERROR_CLOSE_CONTROL;
 												}
 											}
 										}
@@ -1195,7 +1205,7 @@ int main(int argn, char **argv) {
 		if(xmlreader.attributes().length() > 0) {       \
 			msg_error_attribute_in_no_attribute_tag(tag); \
 			delete newconnection;                         \
-			ERROR_CLOSE;                                  \
+			ERROR_CLOSE_CONTROL;                          \
 		}                                               \
 	}
 
@@ -1215,7 +1225,7 @@ int main(int argn, char **argv) {
 													bool ok;
 													newconnection->sender = parse_text_tag(&xmlreader, TagSender, ok);
 													if(ok == false) {
-														ERROR_CLOSE;
+														ERROR_CLOSE_CONTROL;
 													}
 												}
 												else if(name == TagSignal) {
@@ -1224,7 +1234,7 @@ int main(int argn, char **argv) {
 													bool ok;
 													newconnection->signal = parse_text_tag(&xmlreader, TagSignal, ok);
 													if(ok == false) {
-														ERROR_CLOSE;
+														ERROR_CLOSE_CONTROL;
 													}
 												}
 												else if(name == TagReceiver) {
@@ -1233,7 +1243,7 @@ int main(int argn, char **argv) {
 													bool ok;
 													newconnection->receiver = parse_text_tag(&xmlreader, TagReceiver, ok);
 													if(ok == false) {
-														ERROR_CLOSE;
+														ERROR_CLOSE_CONTROL;
 													}
 												}
 												else if(name == TagSlot) {
@@ -1251,26 +1261,26 @@ int main(int argn, char **argv) {
 															else {
 																msg_error_unknown_attribute(TagSlot, name);
 																delete newconnection;
-																ERROR_CLOSE;
+																ERROR_CLOSE_CONTROL;
 															}
 														}
 														else {
 															msg_error_unknown_attribute(TagSlot, name);
 															delete newconnection;
-															ERROR_CLOSE;
+															ERROR_CLOSE_CONTROL;
 														}
 													}
 
 													bool ok;
 													newconnection->slot = parse_text_tag(&xmlreader, TagSlot, ok);
 													if(ok == false) {
-														ERROR_CLOSE;
+														ERROR_CLOSE_CONTROL;
 													}
 												}
 												else {
 													msg_error_unknown_tag(TagConnection, name);
 													delete newconnection;
-													ERROR_CLOSE;
+													ERROR_CLOSE_CONTROL;
 												}
 											}
 
@@ -1278,25 +1288,25 @@ int main(int argn, char **argv) {
 											if(newconnection->sender.isEmpty()) {
 												msg_error_mandatory_attribute_missing(TagConnection, TagSender);
 												delete newconnection;
-												ERROR_CLOSE;
+												ERROR_CLOSE_CONTROL;
 											}
 
 											if(newconnection->signal.isEmpty()) {
 												msg_error_mandatory_attribute_missing(TagConnection, TagSignal);
 												delete newconnection;
-												ERROR_CLOSE;
+												ERROR_CLOSE_CONTROL;
 											}
 
 											if(newconnection->receiver.isEmpty()) {
 												msg_error_mandatory_attribute_missing(TagConnection, TagReceiver);
 												delete newconnection;
-												ERROR_CLOSE;
+												ERROR_CLOSE_CONTROL;
 											}
 
 											if(newconnection->slot.isEmpty()) {
 												msg_error_mandatory_attribute_missing(TagConnection, TagSlot);
 												delete newconnection;
-												ERROR_CLOSE;
+												ERROR_CLOSE_CONTROL;
 											}
 
 											// Add new connection to the the processing list.
@@ -1309,7 +1319,7 @@ int main(int argn, char **argv) {
 
 											auto prop = parse_pdotproperty_tag(&xmlreader, QString(name));
 											if(prop == nullptr) {
-												ERROR_CLOSE;
+												ERROR_CLOSE_CONTROL;
 											}
 											processinghead->properties.append(prop);
 										}
@@ -1319,7 +1329,7 @@ int main(int argn, char **argv) {
 											if(name.startsWith(QString("c."))) {
 												if(name.length() == 2) {
 													STANDARD_ERROR("Syntax error. No control class was given after \"c.\".");
-													ERROR_CLOSE;
+													ERROR_CLOSE_CONTROL;
 												}
 												name = name.sliced(2);
 												prefixed = true;
@@ -1333,13 +1343,13 @@ int main(int argn, char **argv) {
 												}
 												else {
 													msg_error_unknown_attribute(name.toString(), attrname);
-													ERROR_CLOSE;
+													ERROR_CLOSE_CONTROL;
 												}
 											}
 
 											if(varname.isNull()) {
 												msg_error_mandatory_attribute_missing(name.toString(), TagControlAttrName);
-												ERROR_CLOSE;
+												ERROR_CLOSE_CONTROL;
 											}
 
 											// Create controller node for the tree.
@@ -1360,7 +1370,7 @@ int main(int argn, char **argv) {
 										QStringView name = xmlreader.name();
 										if(!(processinghead->controlname == name || (processinghead->flags.prefixed && processinghead->controlname == name.sliced(2)))) {
 											msg_error_tag_end_did_not_match(processinghead->controlname, name);
-											ERROR_CLOSE;
+											ERROR_CLOSE_CONTROL;
 										}
 
 										// Move to parent as all of the siblings have been processed.
@@ -1427,33 +1437,33 @@ int main(int argn, char **argv) {
 							}
 
 // Outside of this bracket errors need not to free the memory.
-#undef ERROR_CLOSE
+#undef ERROR_CLOSE_CONTROL
 
 							// We need to close the `setup method`.
 							outputfile << "\t}\n};\n";
 						}
 						else {
 							msg_error_unknown_tag(TagUi, name);
-							goto jmp_ERROR_CLOSE;
+							ERROR_CLOSE;
 						}
 					}
 
 					// Check that end tag we hit was "ui".
 					if(xmlreader.name() != TagUi) {
 						msg_error_tag_end_did_not_match(TagUi, xmlreader.name());
-						goto jmp_ERROR_CLOSE;
+						ERROR_CLOSE;
 					}
 				}
 				else {
 					STANDARD_ERROR("Unknown root tag found. Tag hit:" << name.toUtf8().toStdString());
-					goto jmp_ERROR_CLOSE;
+					ERROR_CLOSE;
 				}
 			}
 		}
 
 		if(xmlreader.hasError()) {
 			STANDARD_ERROR("Error parsing XML: " << xmlreader.errorString().toStdString());
-			goto jmp_ERROR_CLOSE;
+			ERROR_CLOSE;
 		}
 	}
 
@@ -1463,5 +1473,5 @@ int main(int argn, char **argv) {
 	// Free the QFile for the output before exiting if it was allocated.
 	delete outputfile.device();
 
-	return 0;
+	return parseerror;
 }
