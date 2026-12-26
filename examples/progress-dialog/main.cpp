@@ -33,7 +33,6 @@ class RootLayout : public QskLinearBox {
 		// Setup the timer.
 		this->timer = new QTimer(this);
 		QObject::connect(timer, SIGNAL(timeout()), this, SLOT(on_progress()));
-
 	}
 
 	public Q_SLOTS:
