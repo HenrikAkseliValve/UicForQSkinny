@@ -14,7 +14,9 @@
 			<p.Text><qstring>Nothing to process.....</qstring></p.Text>
 			<p.Alignment><enum>Qt::AlignmentFlag::AlignHCenter</enum></p.Alignment>
 		</QskTextLabel>
-		<QskProgressBar name="progress" />
+		<QskProgressBar name="progress">
+			<p.Margins><number>5.0</number><number>1.0</number><number>5.0</number><number>1.0</number></p.Margins>
+		</QskProgressBar>
 		<QskLinearBox name="btn_foreground">
 			<QskPushButton name="btn_activate">
 				<p.Text><qstring>Activate</qstring></p.Text>
