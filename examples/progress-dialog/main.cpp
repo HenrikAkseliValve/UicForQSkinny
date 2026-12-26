@@ -30,8 +30,6 @@ class RootLayout : public QskLinearBox {
 		this->ui.setup(this);
 		this->setPanel(true);
 
-		this->ui.lbl_item->setAlignment(Qt::AlignmentFlag::AlignHCenter);
-
 		// Setup the timer.
 		this->timer = new QTimer(this);
 		QObject::connect(timer, SIGNAL(timeout()), this, SLOT(on_progress()));
